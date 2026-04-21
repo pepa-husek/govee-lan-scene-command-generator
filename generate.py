@@ -113,11 +113,25 @@ for scene in scenes:
 
     # hex_command actually consist of multiple subcommands that are sent to the controller.
     # We have to count individual subcommands (or "lines") before adding prefixes and suffixes since we need to include num_commands in the first subcommand.
-    num_bytes = len(hex_command) + 3 # Add length of future prefixes (3) and padding/suffixes (13) (see below)
-    num_commands = math.ceil(num_bytes / 17)
+    # Most SKUs prepend `01 <num_commands> <sceneType>` (3 bytes) before the payload; a few
+    # (e.g. H6052) only prepend `01 <num_commands>` (2 bytes) and omit the sceneType byte
+    # entirely. The `insert_scene_type_byte` flag in model_specific_parameters.json controls
+    # this; it defaults to true to preserve the pre-existing behaviour for known SKUs.
+    insert_scene_type_byte = sku_rules.get("insert_scene_type_byte", True)
+    header = b'\x01'
+    if insert_scene_type_byte:
+        # +3 to account for `01 <num_commands> <sceneType>` that we'll prepend below.
+        num_bytes = len(hex_command) + 3
+        num_commands = math.ceil(num_bytes / 17)
+        header += num_commands.to_bytes() + scene["lightEffects"][0]["sceneType"].to_bytes()
+    else:
+        # +2 to account for `01 <num_commands>` only.
+        num_bytes = len(hex_command) + 2
+        num_commands = math.ceil(num_bytes / 17)
+        header += num_commands.to_bytes()
 
     # Add general prefixes and padding/suffixes to the whole command
-    hex_command = b'\x01' + num_commands.to_bytes() + scene["lightEffects"][0]["sceneType"].to_bytes() + hex_command
+    hex_command = header + hex_command
 
     # Add subcommand counter prefixes as well as the special last subcommand prefix
     subcommands = []

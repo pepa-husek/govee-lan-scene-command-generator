@@ -21,6 +21,20 @@ Options:
   -c, --cache                  Cache the API response data (JSON) to a file
   ```
 
+## Adding support for a new SKU
+`model_specific_parameters.json` is where each SKU's framing rules live. Every entry has:
+* `models` - list of SKU strings this rule applies to.
+* `hex_multi_prefix` - the leading byte of each multi-line sub-command. Almost always `a3`; H70C4 uses `a4`.
+* `on_command` - whether to prepend an explicit `33 01 01` power-on sub-command before the scene data.
+* `insert_scene_type_byte` - optional; defaults to `true`. Most SKUs place the scene's `sceneType` byte between `01 <num_lines>` and the rest of the payload. Some SKUs (e.g. H6052) don't, and set this to `false`.
+* `type` - a list of per-sceneType adjustments applied to the catalog's `scenceParam` before chunking:
+    * `type_entry` - which sceneType value this rule applies to (currently informational only; the first entry whose `hex_prefix_remove` matches the payload is used).
+    * `hex_prefix_remove` - bytes to strip from the start of the decoded `scenceParam`.
+    * `hex_prefix_add` - bytes to prepend to the stripped payload.
+    * `normal_command_suffix` - bytes to append to the trailing `33 05 04 <code>` mode sub-command.
+
+Values like `hex_prefix_remove` / `hex_prefix_add` have to be obtained empirically, usually by sniffing the Govee Android app's GATT writes (Settings > System > Developer options > Enable Bluetooth HCI snoop log, then `adb bugreport` to extract). Once you have the observed bytes, the difference between what the app sends and what this script currently produces tells you the per-SKU rule.
+
 ## IoT API and DIY Scenes
 As far as the community found out, command structure may vary from model to model, so it may not work out of the box.
 The easiest way to check if the commands you've generated are valid for your device is calling the IoT API which basically dumps ready to use scene commands.

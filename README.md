@@ -31,7 +31,8 @@ Options:
     * `type_entry` - which sceneType value this rule applies to (currently informational only; the first entry whose `hex_prefix_remove` matches the payload is used).
     * `hex_prefix_remove` - bytes to strip from the start of the decoded `scenceParam`.
     * `hex_prefix_add` - bytes to prepend to the stripped payload.
-    * `normal_command_suffix` - bytes to append to the trailing `33 05 04 <code>` mode sub-command.
+    * `mode_cmd_op` - optional; the 3rd byte of the trailing `33 05 XX <code>` mode sub-command. Defaults to `"04"` (the historical value). Some SKUs use a different value depending on the sceneType - e.g. H6052 uses `"04"` for sceneType=3 and `"0a"` for sceneType=5.
+    * `normal_command_suffix` - bytes to append to the trailing `33 05 <op> <code>` mode sub-command.
 
 Values like `hex_prefix_remove` / `hex_prefix_add` have to be obtained empirically, usually by sniffing the Govee Android app's GATT writes (Settings > System > Developer options > Enable Bluetooth HCI snoop log, then `adb bugreport` to extract). Once you have the observed bytes, the difference between what the app sends and what this script currently produces tells you the per-SKU rule.
 

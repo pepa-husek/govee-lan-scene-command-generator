@@ -96,6 +96,10 @@ for scene in scenes:
     # Convert base64 effect value ("scenceParam") to hex
     hex_command = base64.b64decode(scene["lightEffects"][0]["scenceParam"])
     mode_command_suffix = b''
+    # 3rd byte of the trailing `33 05 XX` modeCmd. Defaults to 0x04 to preserve
+    # the historical behaviour; per-sceneType rules can override via the
+    # `mode_cmd_op` field (e.g. H6052 sceneType=5 uses 0x0a).
+    mode_cmd_op = 0x04
 
     # Determine if the original scene command requires extra modification (e.g., adding/replacing/removing prefixes and suffixes)
     if "type" in sku_rules.keys():
@@ -108,6 +112,9 @@ for scene in scenes:
                     hex_command = bytes.fromhex(scene_type["hex_prefix_add"]) + hex_command
 
                 mode_command_suffix = bytes.fromhex(scene_type["normal_command_suffix"])
+
+                if "mode_cmd_op" in scene_type and scene_type["mode_cmd_op"]:
+                    mode_cmd_op = int(scene_type["mode_cmd_op"], 16)
 
                 break
 
@@ -161,7 +168,10 @@ for scene in scenes:
         subcommands.append(base64.b64encode(subcommand).decode('ascii'))
 
     # Also send a scene code subcommand. We need to flip the byte order here. The prefix here is special.
-    scene_code_subcommand = b'\x33\x05\x04' + scene_code.to_bytes(2, byteorder='little') + mode_command_suffix
+    # The 3rd byte of `33 05 XX` is per-sceneType on some SKUs (e.g. H6052 uses
+    # 0x04 for sceneType=3 and 0x0a for sceneType=5); `mode_cmd_op` was chosen
+    # earlier based on which `type` rule matched, defaulting to 0x04.
+    scene_code_subcommand = bytes([0x33, 0x05, mode_cmd_op]) + scene_code.to_bytes(2, byteorder='little') + mode_command_suffix
     scene_code_subcommand += b'\x00' * (19 - len(scene_code_subcommand))
     scene_code_subcommand += calculate_checksum(scene_code_subcommand)
     subcommands.append(base64.b64encode(scene_code_subcommand).decode('ascii'))
